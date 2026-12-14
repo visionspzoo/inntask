@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Utwórz Administratora</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            margin-top: 0;
+            color: #333;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #555;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #334155;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover {
+            background: #1e293b;
+        }
+        button:disabled {
+            background: #cbd5e1;
+            cursor: not-allowed;
+        }
+        .message {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 5px;
+            display: none;
+        }
+        .success {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+        .error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+        .info {
+            background: #dbeafe;
+            color: #1e40af;
+            border: 1px solid #93c5fd;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Utwórz Administratora</h1>
+        <div class="info">
+            <strong>Instrukcja:</strong><br>
+            1. Wpisz email i hasło dla nowego administratora<br>
+            2. Kliknij "Utwórz konto administratora"<br>
+            3. Skopiuj dane logowania
+        </div>
+
+        <form id="createAdminForm">
+            <div class="form-group">
+                <label for="email">Email:</label>
+                <input type="email" id="email" value="admin@example.com" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Hasło:</label>
+                <input type="password" id="password" value="admin123456" required>
+            </div>
+            <button type="submit" id="submitBtn">Utwórz konto administratora</button>
+        </form>
+
+        <div id="message" class="message"></div>
+    </div>
+
+    <script type="module">
+        // Supabase configuration
+        const SUPABASE_URL = 'https://twcnlgzeidnyamlfeney.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR3Y25sZ3plaWRueWFtbGZlbmV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA0NTgyNjQsImV4cCI6MjA3NjAzNDI2NH0.GODGiGd3PXbgERufqpovqQY0ESAe14auj9wEdfnSYnk';
+
+        // Initialize Supabase client
+        const { createClient } = supabase;
+        const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const form = document.getElementById('createAdminForm');
+        const message = document.getElementById('message');
+        const submitBtn = document.getElementById('submitBtn');
+
+        function showMessage(text, type) {
+            message.textContent = text;
+            message.className = `message ${type}`;
+            message.style.display = 'block';
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Tworzenie...';
+
+            try {
+                // Step 1: Sign up the user
+                const { data: signUpData, error: signUpError } = await supabaseClient.auth.signUp({
+                    email: email,
+                    password: password,
+                });
+
+                if (signUpError) throw signUpError;
+
+                if (!signUpData.user) {
+                    throw new Error('Nie udało się utworzyć użytkownika');
+                }
+
+                // Step 2: Add user to admin_users table
+                const { error: adminError } = await supabaseClient
+                    .from('admin_users')
+                    .insert([
+                        { id: signUpData.user.id, email: email }
+                    ]);
+
+                if (adminError) throw adminError;
+
+                // Step 3: Sign out the newly created user
+                await supabaseClient.auth.signOut();
+
+                showMessage(
+                    `✅ Administrator utworzony!\n\nEmail: ${email}\nHasło: ${password}\n\nMożesz się teraz zalogować w panelu administracyjnego.`,
+                    'success'
+                );
+
+                form.reset();
+
+            } catch (error) {
+                console.error('Error:', error);
+                showMessage(`❌ Błąd: ${error.message}`, 'error');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Utwórz konto administratora';
+            }
+        });
+
+        // Ready to use
+        console.log('✅ Supabase client ready');
+    </script>
+</body>
+</html>
